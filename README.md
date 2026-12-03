@@ -28,6 +28,15 @@
 
 每日副本（經驗值／錢幣／麵團／研究石／符文結晶）陣容與核心餅乾糖符文、公會討伐戰配置（12 隻糖符文、裝備、傭兵團卡片）、碎屑爭奪戰玩法說明，整理自 PonPonLin蹦蹦林 影片。內容寫在 `web/data/cookie.js`，截圖放在 `web/assets/cookie/`。
 
+## 聯盟戰棋 TFT 陣容攻略（web/tft.html）
+
+整理 [TFTactics 陣容排行](https://tftactics.gg/tierlist/team-comps/) 的 S／A 級陣容：六角棋盤站位、主 C／主坦裝備、碎片優先、開局英雄、替換選項，並依共用開局與骨架歸納 9 條「互轉路線」，附解鎖英雄條件、羈絆速查與注意要點。
+
+- `web/data/tft_comps.js`：陣容與英雄數據（自動產生），改版後執行 `python scripts/sync_tft.py`（可加賽季號，例如 `python scripts/sync_tft.py 19`）
+- `web/data/tft.js`：手寫的中文內容（解鎖條件、羈絆說明、互轉路線、注意要點）與譯名對照表（英雄 `zh`、羈絆 `traitZh`、裝備 `itemZh`、陣容 `compZh`／`compWord`、簡寫 `terms`，台服譯名取自 [tactics.tools 繁中版](https://tactics.tools/tc/traits)）；文字中的 `{{English}}` 會顯示成英雄名片，其餘英文術語會依對照表自動換成中文
+- 換賽季時陣容名稱會變，記得同步更新 `web/data/tft.js` 的 `comps` 與 `routes`
+
+
 ## 更新資料
 
 試算表更新後執行：

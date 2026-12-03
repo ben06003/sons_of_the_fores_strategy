@@ -136,3 +136,43 @@
 .cookie-row.lineup { grid-template-columns: 1fr; }
 .cookie-row.lineup .shot { max-width: 760px; }
 @media (max-width: 720px) { .cookie-row, .cookie-row.lineup { grid-template-columns: 1fr; } }
+
+/* ---------- TFT 頁 ---------- */
+.ch { display: inline-flex; align-items: baseline; gap: 4px; margin: 2px 4px 2px 0; padding: 1px 7px; border-radius: 6px; font-size: .85rem; white-space: nowrap; background: #ffffff0a; border: 1px solid #6b6b6b; border-left-width: 3px; }
+.ch small { color: var(--muted); font-size: .72rem; }
+.ch .star { font-style: normal; color: #ffe07a; font-size: .7rem; }
+.ch .lock { font-style: normal; font-size: .65rem; color: #e07ad0; border: 1px solid #e07ad066; border-radius: 4px; padding: 0 3px; }
+.cost-1 { border-color: #8d8d8d; } .cost-2 { border-color: #3fae5b; } .cost-3 { border-color: #3a83d8; }
+.cost-4 { border-color: #b14fd8; } .cost-5 { border-color: #e0a92c; } .cost-7 { border-color: #e07ad0; }
+.chips { line-height: 1.9; }
+.tier { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; font-weight: 800; font-size: .8rem; margin-right: 6px; color: #111; vertical-align: middle; }
+.tier.t-S { background: #ff7a6b; } .tier.t-A { background: #ffb85a; } .tier.t-B { background: #ffe07a; } .tier.t-C { background: #9ad17a; }
+.tag { display: inline-block; white-space: nowrap; margin-left: 4px; padding: 0 7px; border-radius: 999px; font-size: .75rem; border: 1px solid var(--border); color: var(--text); }
+.tag.aug { border-color: #e07ad0; color: #e07ad0; }
+.it { display: inline-block; margin: 2px 4px 2px 0; padding: 0 6px; border-radius: 4px; font-size: .78rem; background: #8ab4ff14; color: #b9d0ff; border: 1px solid #8ab4ff33; white-space: nowrap; }
+.carry { margin: 2px 0; }
+.carry .ch { margin-right: 8px; }
+.tr { display: inline-block; margin: 2px 4px 2px 0; padding: 0 7px; border-radius: 4px; font-size: .78rem; background: #ffffff0a; border: 1px solid var(--border); white-space: nowrap; }
+.tr.r-bronze { border-color: #a0703a; } .tr.r-silver { border-color: #b8c2cc; } .tr.r-gold { border-color: #e0b84a; color: #ffe07a; }
+.tr.r-platinum, .tr.r-prismatic { border-color: #7affe0; color: #9ff5e6; }
+.swap { margin: 2px 0; }
+.swap .arrow { color: var(--gold); margin: 0 6px 0 2px; }
+.clink { display: inline-flex; align-items: center; margin: 3px 10px 3px 0; text-decoration: none; }
+.route-comps { margin: 4px 0 8px; }
+.phase .pbody h4 { margin: 12px 0 4px; color: var(--gold); }
+.tier-tbl td { vertical-align: middle; }
+
+/* TFT 陣容卡：六角棋盤＋資訊 */
+.comp-body { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .comp-body { grid-template-columns: 1fr; } }
+.hboard { display: grid; gap: 2px; justify-content: start; }
+.hlab { font-size: .72rem; color: var(--muted); }
+.hrow { display: flex; gap: 3px; }
+.hrow.odd { margin-left: 21px; }
+.hex { position: relative; width: 40px; height: 45px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: #ffffff10; display: grid; place-items: center; }
+.hex.on.cost-1 { background: #6d6d6d; } .hex.on.cost-2 { background: #2f8a48; } .hex.on.cost-3 { background: #2d68b0; }
+.hex.on.cost-4 { background: #8c3db0; } .hex.on.cost-5 { background: #b88520; } .hex.on.cost-7 { background: linear-gradient(160deg, #d0606a, #c0a040, #40b090, #5080d0); }
+.hex span { font-size: .62rem; line-height: 1.05; text-align: center; color: #fff; padding: 0 2px; word-break: break-all; }
+.hex i { position: absolute; top: 3px; font-style: normal; font-size: .5rem; color: #ffe07a; }
+.hex em { position: absolute; bottom: 3px; font-style: normal; font-size: .52rem; color: #111; background: #ffe07acc; border-radius: 3px; padding: 0 2px; line-height: 1.2; }
+.phase > header small.en { margin-left: 8px; color: var(--muted); font-size: .72rem; opacity: .7; }
