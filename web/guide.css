@@ -176,3 +176,17 @@
 .hex i { position: absolute; top: 3px; font-style: normal; font-size: .5rem; color: #ffe07a; }
 .hex em { position: absolute; bottom: 3px; font-style: normal; font-size: .52rem; color: #111; background: #ffe07acc; border-radius: 3px; padding: 0 2px; line-height: 1.2; }
 .phase > header small.en { margin-left: 8px; color: var(--muted); font-size: .72rem; opacity: .7; }
+.tier.t-17 { background: linear-gradient(135deg, #ff9de2, #9ad8ff); width: auto; padding: 0 5px; }
+.vsrc { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 6px; }
+.vsrc a { font-size: .75rem; padding: 1px 7px; border-radius: 999px; background: rgba(255, 80, 80, .12); color: #ff8a80; text-decoration: none; white-space: nowrap; }
+.vsrc a:hover { background: rgba(255, 80, 80, .25); }
+.phase.comp > header .vsrc { margin-top: 0; }
+.tier.t-D { background: #b9b9b9; }
+.it small { margin-left: 3px; font-size: .7em; opacity: .85; }
+.it small.up { color: #7bd88f; } .it small.down { color: #ff7b7b; }
+.it.art { border-style: dashed; }
+details.prio, details.more { margin-top: 8px; }
+details.prio > summary, details.more > summary { cursor: pointer; color: var(--accent, #ffb85a); font-weight: 600; padding: 4px 0; }
+details.more > .phases { margin-top: 10px; }
+.rec-tbl td:first-child { white-space: nowrap; width: 1%; }
+.rec-tbl small.src { display: block; margin-top: 2px; }

@@ -34,6 +34,8 @@
 
 - `web/data/tft_comps.js`：陣容與英雄數據（自動產生），改版後執行 `python scripts/sync_tft.py`（可加賽季號，例如 `python scripts/sync_tft.py 19`）
 - `web/data/tft.js`：手寫的中文內容（解鎖條件、羈絆說明、互轉路線、注意要點）與譯名對照表（英雄 `zh`、羈絆 `traitZh`、裝備 `itemZh`、陣容 `compZh`／`compWord`、簡寫 `terms`，台服譯名取自 [tactics.tools 繁中版](https://tactics.tools/tc/traits)）；文字中的 `{{English}}` 會顯示成英雄名片，其餘英文術語會依對照表自動換成中文
+- `web/data/tft_videos.js`：實況主影片整理（版本大原則、前期過渡、過渡→終局對照、實況主陣容與提醒），來源為絕世拿鐵、懷疑熊、Nye、啵緹Boty 的 S19 影片；每條附 `src: [影片 id, 秒數]`，頁面上會顯示成可跳到原片時間點的標籤
+- `web/data/tft_opgg.js`：[OP.GG 陣容趨勢](https://op.gg/zh-tw/tft/meta-trends/comps?tier=PLATINUM%2B) 的實際對局統計（自動產生），包含評級、平均名次、前四率、站位、每隻英雄的標配裝備與裝備優先度。執行 `python scripts/sync_opgg.py` 更新（可指定牌位，例如 `python scripts/sync_opgg.py DIAMOND+`；會逐一抓每套陣容的詳細頁，約 1 分鐘）。頁面的「英雄推薦裝備」與實況主陣容的「推薦裝備」都由這份資料計算
 - 換賽季時陣容名稱會變，記得同步更新 `web/data/tft.js` 的 `comps` 與 `routes`
 
 

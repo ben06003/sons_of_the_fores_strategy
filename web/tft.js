@@ -76,10 +76,10 @@
     return c ? `<a class="clink" href="#c-${slug(name)}"><b class="tier t-${c.tier}">${c.tier}</b>${esc(cz(name))}</a>` : esc(cz(name));
   };
 
-  // 六角棋盤：p1～p7 前排，p22～p28 後排
-  const board = (c) => {
+  // 六角棋盤：p1～p7 前排，p22～p28 後排；units 為 [{name, pos, items(中文), role, level}]
+  const hexBoard = (units) => {
     const at = {};
-    c.board.forEach((u) => { at[Number(String(u.position).replace(/\D/g, ""))] = u; });
+    units.forEach((u) => { at[u.pos] = u; });
     let rows = "";
     for (let r = 0; r < 4; r++) {
       let cells = "";
@@ -87,13 +87,76 @@
         const u = at[r * 7 + k];
         if (!u) { cells += `<div class="hex"></div>`; continue; }
         const cc = champ(u.name);
-        const role = isTank(u) ? "坦" : (u.items && u.items.length ? "C" : "");
-        cells += `<div class="hex on cost-${cc.cost}" title="${esc(zh(u.name))}${u.items ? "｜" + esc(u.items.map(iz).join("、")) : ""}">
-          <span>${esc(zh(u.name)).slice(0, 4)}</span>${u.level === 3 ? `<i>★3</i>` : ""}${role ? `<em>${role}</em>` : ""}</div>`;
+        cells += `<div class="hex on cost-${cc.cost}" title="${esc(zh(u.name))}${u.items.length ? "｜" + esc(u.items.join("、")) : ""}">
+          <span>${esc(zh(u.name)).slice(0, 4)}</span>${u.level === 3 ? `<i>★3</i>` : ""}${u.role ? `<em>${u.role}</em>` : ""}</div>`;
       }
       rows += `<div class="hrow${r % 2 ? " odd" : ""}">${cells}</div>`;
     }
     return `<div class="hboard"><div class="hlab">▲ 前排（靠敵方）</div>${rows}<div class="hlab">▼ 後排</div></div>`;
+  };
+  const board = (c) => hexBoard(c.board.map((u) => ({
+    name: u.name, pos: Number(String(u.position).replace(/\D/g, "")), items: (u.items || []).map(iz),
+    role: isTank(u) ? "坦" : (u.items && u.items.length ? "C" : ""), level: u.level,
+  })));
+
+  // OP.GG 數據：英雄 id／裝備 id 對照與推薦裝備
+  const O = window.TFT_OPGG;
+  const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
+  const CKEY = Object.fromEntries(Object.keys(D.champions).map((k) => [norm(k), k]));
+  const ck = (id) => CKEY[norm(id)] || id;
+  const IKEY = Object.fromEntries(Object.keys(G.itemZh).map((k) => [norm(k), k]));
+  // 裝備名：本站對照表有的用本站譯名，其餘用 OP.GG 的繁中名
+  const oiName = (id) => {
+    const en = IKEY[norm(String(id).replace(/^Component_/, ""))];
+    return en ? G.itemZh[en] : ((O && O.itemNames[id]) || id);
+  };
+  const TANK_IDS = new Set(["GargoyleStoneplate", "WarmogsArmor", "SunfireCape", "SpiritVisage", "Crownguard", "BrambleVest", "DragonsClaw", "ProtectorsVow", "Evenshroud", "Redemption"]);
+  const oit = ([id, , d], cls = "") => `<span class="it${cls}" title="${esc(oiName(id))}${d !== undefined ? `｜名次差 ${d > 0 ? "+" : ""}${d}` : ""}">${esc(oiName(id))}${d !== undefined ? `<small class="${d > 0 ? "up" : d < 0 ? "down" : ""}">${d > 0 ? "+" : ""}${d}</small>` : ""}</span>`;
+  const isEmblem = (id) => /_Emblem$/.test(id);
+  const isArtifact = (id) => /^Artifact_/.test(id);
+
+  // 每隻英雄的推薦裝備：彙整所有 OP.GG 陣容（依場數加權；核心 1、重要 0.6、可選 0.3、陣容標配 1）
+  const champItems = {};
+  if (O) {
+    O.comps.forEach((c) => {
+      const w = Math.sqrt(c.games || 1);
+      const bump = (key, kind, id, v) => {
+        const e = champItems[key] = champItems[key] || { items: {}, emblem: {}, artifact: {}, comps: [] };
+        const bag = isArtifact(id) ? e.artifact : isEmblem(id) ? e.emblem : e.items;
+        bag[id] = (bag[id] || 0) + v;
+      };
+      c.units.forEach((u) => u.items.forEach((id) => bump(ck(u.id), "unit", id, w)));
+      c.priority.forEach((p) => {
+        const key = ck(p.id);
+        [["core", 1], ["important", 0.6], ["optional", 0.3], ["artifact", 0.5]].forEach(([k, f]) => p[k].forEach(([id, , d]) => bump(key, k, id, w * f * (1 + Math.max(-0.5, Math.min(0.5, d || 0))))));
+        if (p.score >= 30) champItems[key].comps.push(c);
+      });
+    });
+  }
+  const top = (bag, n) => Object.entries(bag || {}).sort((a, b) => b[1] - a[1]).slice(0, n).map(([id]) => id);
+  const itemsOf = (ids) => ids.map((id) => `<span class="it" title="${esc(oiName(id))}">${esc(oiName(id))}</span>`).join("");
+  // 某隊伍中某英雄的推薦裝：找成員重疊最多、且該英雄有裝備優先度的 OP.GG 陣容
+  const recFor = (name, team) => {
+    if (!O) return null;
+    const set = new Set(team);
+    let best = null;
+    O.comps.forEach((c) => {
+      const p = c.priority.find((x) => ck(x.id) === name);
+      if (!p) return;
+      const overlap = c.units.filter((u) => set.has(ck(u.id))).length;
+      const s = overlap * 1e6 + (c.games || 0);
+      if (!best || s > best.s) best = { s, c, p };
+    });
+    if (best) {
+      const ids = [...best.p.core, ...best.p.important, ...best.p.optional].map((x) => x[0]).filter((id) => !isEmblem(id) && !isArtifact(id));
+      if (ids.length) return { ids: ids.slice(0, 3), alt: ids.slice(3, 5), comp: best.c, score: best.p.score };
+    }
+    const e = champItems[name];
+    return e ? { ids: top(e.items, 3), alt: [], comp: null, score: 0 } : null;
+  };
+  const recRows = (team, must) => {
+    const rows = team.map((n) => [n, recFor(n, team)]).filter(([n, r]) => r && r.ids.length && (must.includes(n) || r.score >= 30));
+    return rows.length ? `<table class="items-tbl strat-tbl rec-tbl"><tbody>${rows.map(([n, r]) => `<tr><td>${chip(n)}</td><td>${itemsOf(r.ids)}${r.alt.length ? `<small class="lead">　也可：${r.alt.map(oiName).map(esc).join("、")}</small>` : ""}${r.comp ? `<small class="lead src">（OP.GG「${esc(r.comp.name)}」）</small>` : ""}</td></tr>`).join("")}</tbody></table>` : "";
   };
 
   const swapText = (s) => {
@@ -169,6 +232,118 @@
         </div>
       </section>`).join("")}</div>`);
 
+  // 實況主影片整理
+  const V = window.TFT_VIDEOS;
+  if (V) {
+    const mmss = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+    const src = (arr) => `<span class="vsrc">${(arr || []).map(([id, t]) => {
+      const v = V.sources[id] || { ch: id, title: "" };
+      return `<a href="https://www.youtube.com/watch?v=${esc(id)}&t=${t}s" target="_blank" rel="noopener noreferrer" title="${esc(v.title)}">▶ ${esc(v.ch)} ${mmss(t)}</a>`;
+    }).join("")}</span>`;
+    const chips = (arr) => (arr || []).map((n) => chip(n)).join("");
+
+    add("v-rules", "影片整理：版本大原則", `<div class="panel">${rich(V.note)}</div>
+      <table class="items-tbl strat-tbl"><tbody>${V.rules.map((r) => `<tr><td>${esc(r.t)}</td><td>${rich(r.v)}${src(r.src)}</td></tr>`).join("")}</tbody></table>
+      <h3>過渡 → 終局對照</h3>
+      <div class="tbl-scroll"><table class="items-tbl strat-tbl"><thead><tr><th>前期過渡</th><th>可以轉往</th></tr></thead><tbody>
+      ${V.map.map((m) => `<tr><td>${rich(m.from)}</td><td>${rich(m.to)}${src(m.src)}</td></tr>`).join("")}
+      </tbody></table></div>`);
+
+    add("v-openers", "影片整理：前期過渡", `<div class="phases">${V.openers.map((o) => `
+      <section class="phase">
+        <header><b>${esc(o.name)}</b><span>${esc(o.by)}</span></header>
+        <div class="pbody">
+          <p class="chips"><span class="lead">核心：</span>${chips(o.core)}</p>
+          <table class="items-tbl strat-tbl"><tbody>
+            <tr><td>怎麼組</td><td>${rich(o.how)}</td></tr>
+            <tr><td>往哪轉</td><td>${rich(o.to)}</td></tr>
+            ${o.warn ? `<tr><td>注意</td><td>${rich(o.warn)}</td></tr>` : ""}
+          </tbody></table>
+          ${src(o.src)}
+        </div>
+      </section>`).join("")}</div>`);
+
+    add("v-comps", "影片整理：實況主陣容", `<p>評級以絕世拿鐵的版本攻略為主（S／A／B／C，為正式上線前一天依測試服心得錄製），再補上其他實況主上線後的實戰細節；「17」代表 10 級 7 費陣容。</p>
+      <div class="phases">${V.comps.map((c) => `
+      <section class="phase comp">
+        <header><b><span class="tier t-${esc(c.tier)}">${esc(c.tier)}</span>${esc(c.name)}</b>${src(c.src)}</header>
+        <div class="pbody">
+          <table class="items-tbl strat-tbl"><tbody>
+            <tr><td>主 C</td><td class="chips">${chips(c.carry)}</td></tr>
+            ${c.tank.length ? `<tr><td>主坦</td><td class="chips">${chips(c.tank)}</td></tr>` : ""}
+            <tr><td>常見成員</td><td class="chips">${chips(c.team)}</td></tr>
+          </tbody></table>
+          ${O ? `<h4>推薦裝備</h4>${recRows(c.team, [...c.carry, ...c.tank])}` : ""}
+          <div class="panel tip">${list(c.points)}</div>
+        </div>
+      </section>`).join("")}</div>
+      <h3>實況主提醒</h3>
+      <table class="items-tbl strat-tbl"><tbody>${V.tips.map((t) => `<tr><td>${esc(t.t)}</td><td>${rich(t.v)}${src(t.src)}</td></tr>`).join("")}</tbody></table>`);
+  }
+
+  // OP.GG 陣容統計
+  if (O) {
+    const STRAT = (s) => s.replace("快速升等", "速").replace("重抽", "慢 D ");
+    const oTank = (u) => u.items.some((id) => TANK_IDS.has(id));
+    const oCard = (c) => {
+      const team = c.units.map((u) => ck(u.id));
+      const pos = Object.fromEntries(Object.entries(c.board).map(([id, p]) => [ck(id), Number(p.slice(1))]));
+      const hasBoard = Object.keys(pos).length >= c.units.length - 1;
+      const bd = hasBoard ? hexBoard(c.units.filter((u) => pos[ck(u.id)]).map((u) => ({
+        name: ck(u.id), pos: pos[ck(u.id)], items: u.items.map(oiName), role: oTank(u) ? "坦" : (u.items.filter((i) => !isEmblem(i)).length ? "C" : ""),
+      }))) : "";
+      const prio = c.priority.filter((p) => p.core.length || p.important.length);
+      return `
+      <section class="phase comp" id="o-${esc(c.id)}">
+        <header><b><span class="tier t-${esc(c.tier)}">${esc(c.tier)}</span>${esc(c.name)}</b><span><span class="tag">${esc(STRAT(c.strategy))}</span><span class="tag">難度 ${esc(c.difficulty)}</span>
+          <small class="en">平均 ${c.avg}・前四 ${esc(c.top4)}・吃雞 ${esc(c.win)}・${c.games.toLocaleString()} 場</small></span></header>
+        <div class="pbody${hasBoard ? " comp-body" : ""}">
+          ${bd}
+          <div class="comp-info">
+            <table class="items-tbl strat-tbl"><tbody>
+              <tr><td>標配裝備</td><td>${c.units.filter((u) => u.items.length).map((u) => `<div class="carry">${chip(ck(u.id))}${itemsOf(u.items)}</div>`).join("") || "—"}</td></tr>
+              <tr><td>全隊</td><td class="chips">${team.map((n) => chip(n)).join("")}</td></tr>
+              <tr><td>羈絆</td><td class="chips">${c.traits.map(([n, t]) => `<span class="tr">${n} ${esc(t)}</span>`).join("")}</td></tr>
+              ${c.flex.length ? `<tr><td>視情況加入</td><td class="chips">${c.flex.slice(0, 6).map(([id, p]) => `${chip(ck(id))}<small class="lead">${p}%</small>`).join("")}</td></tr>` : ""}
+              ${c.components.length ? `<tr><td>碎片需求</td><td>${c.components.map(([id, , n]) => `<span class="it">${esc(oiName(id))}</span><small class="lead">×${esc(n)}</small>`).join("　")}</td></tr>` : ""}
+              ${c.emblems.length ? `<tr><td>常用紋章</td><td>${c.emblems.map(([id, , p]) => `<span class="it">${esc(oiName(id))}</span><small class="lead">${esc(p)}</small>`).join("　")}</td></tr>` : ""}
+            </tbody></table>
+            ${prio.length ? `<details class="prio"><summary>裝備優先度（給裝順序與替代裝）</summary>
+              <div class="tbl-scroll"><table class="items-tbl strat-tbl"><thead><tr><th>英雄</th><th>優先</th><th>核心</th><th>重要</th><th>可選</th><th>神器</th></tr></thead><tbody>
+              ${prio.map((p) => `<tr><td>${chip(ck(p.id))}</td><td>${p.score}</td><td>${p.core.map((x) => oit(x)).join("") || "—"}</td><td>${p.important.map((x) => oit(x)).join("") || "—"}</td><td>${p.optional.map((x) => oit(x)).join("") || "—"}</td><td>${p.artifact.map((x) => oit(x, " art")).join("") || "—"}</td></tr>`).join("")}
+              </tbody></table></div></details>` : ""}
+          </div>
+        </div>
+      </section>`;
+    };
+    const byTier = (t) => O.comps.filter((c) => c.tier === t);
+    const TZH = (t) => t.replace(/^(\w+)/, (m) => ({ GOLD: "黃金", PLATINUM: "白金", EMERALD: "翡翠", DIAMOND: "鑽石", MASTER: "大師" }[m] || m)).replace("+", " 以上");
+    add("opgg", `OP.GG 陣容數據（${TZH(O.tier)}）`, `<p>整理自 <a href="${esc(O.source)}" target="_blank" rel="noopener noreferrer">OP.GG 陣容趨勢</a>（${esc(O.patch)} 版本、牌位 ${esc(TZH(O.tier))}、近 72 小時），共 ${O.comps.length} 套，依平均名次排序；同步於 ${esc(O.synced)}。這是實際對局統計，評級跟上方 TFTactics 的編輯排行不同。</p>
+      <p class="lead">「名次差」是 OP.GG 在裝備優先度表標的數值，依欄位推斷是帶這件裝備時平均名次的變化，正值（綠）較好、負值（紅）較差。「優先」分數越高越該先給裝。</p>
+      <div class="tbl-scroll"><table class="items-tbl strat-tbl tier-tbl"><thead><tr><th>級</th><th>陣容</th><th>玩法</th><th>平均名次</th><th>前四率</th><th>場數</th><th>主力</th></tr></thead><tbody>
+      ${O.comps.map((c) => `<tr><td><span class="tier t-${esc(c.tier)}">${esc(c.tier)}</span></td><td><a href="#o-${esc(c.id)}">${esc(c.name)}</a></td>
+        <td style="white-space:nowrap">${esc(STRAT(c.strategy))}</td><td>${c.avg}</td><td>${esc(c.top4)}</td><td>${c.games.toLocaleString()}</td>
+        <td class="chips">${c.units.filter((u) => u.items.filter((i) => !isEmblem(i)).length).map((u) => chip(ck(u.id))).join("")}</td></tr>`).join("")}
+      </tbody></table></div>
+      ${["A", "B"].map((t) => `<h3>${t} 級（${byTier(t).length}）</h3><div class="phases">${byTier(t).map(oCard).join("")}</div>`).join("")}
+      <details class="more"><summary>C／D 級陣容（${byTier("C").length + byTier("D").length} 套，點開查看）</summary><div class="phases">${[...byTier("C"), ...byTier("D")].map(oCard).join("")}</div></details>`);
+
+    // 英雄推薦裝備（依費用）
+    const champs = Object.keys(champItems).filter((n) => D.champions[n] && top(champItems[n].items, 1).length)
+      .sort((a, b) => champ(a).cost - champ(b).cost || zh(a).localeCompare(zh(b), "zh-Hant"));
+    add("items", "英雄推薦裝備", `<p>彙整 OP.GG ${O.comps.length} 套陣容的標配裝備與裝備優先度（依場數加權），列出每隻英雄最常見、效果最好的裝備；實際仍以所玩陣容卡片上的裝備為準。</p>
+      <div class="tbl-scroll"><table class="items-tbl strat-tbl rec-tbl"><thead><tr><th>英雄</th><th>推薦三件</th><th>替代</th><th>紋章／神器</th><th>主力陣容</th></tr></thead><tbody>
+      ${champs.map((n) => {
+        const e = champItems[n];
+        const ids = top(e.items, 5);
+        const comps = [...new Set(e.comps)].sort((a, b) => b.games - a.games).slice(0, 2);
+        return `<tr><td>${chip(n)}</td><td>${itemsOf(ids.slice(0, 3))}</td><td>${ids.slice(3).map(oiName).map(esc).join("、") || "—"}</td>
+          <td>${[...top(e.emblem, 1), ...top(e.artifact, 2)].map(oiName).map(esc).join("、") || "—"}</td>
+          <td>${comps.map((c) => `<a href="#o-${esc(c.id)}">${esc(c.name)}</a>`).join("<br>") || "—"}</td></tr>`;
+      }).join("")}
+      </tbody></table></div>`);
+  }
+
   add("tier-s", `S 級陣容（${S.length}）`, `<div class="phases">${S.map(compCard).join("")}</div>`);
   add("tier-a", `A 級陣容（${A.length}）`, `<div class="phases">${A.map(compCard).join("")}</div>`);
 
@@ -192,6 +367,8 @@
   add("tips", "注意要點", `<table class="items-tbl strat-tbl"><tbody>${G.tips.map((t) => `<tr><td>${esc(t.t)}</td><td>${rich(t.v)}</td></tr>`).join("")}</tbody></table>`);
 
   add("sources", "來源", `<ul class="src-list"><li><a href="${esc(G.source.url)}" target="_blank" rel="noopener noreferrer">${esc(G.source.label)}</a>　<span class="lead">第 ${esc(D.set)} 季・同步於 ${esc(D.synced)}</span></li>
+    ${O ? `<li><a href="${esc(O.source)}" target="_blank" rel="noopener noreferrer">OP.GG 陣容趨勢（${esc(O.tier)}）</a>　<span class="lead">${esc(O.patch)}・同步於 ${esc(O.synced)}</span><span class="url">${esc(O.source)}</span></li>` : ""}
+    ${V ? Object.entries(V.sources).map(([id, v]) => `<li><a href="https://www.youtube.com/watch?v=${esc(id)}" target="_blank" rel="noopener noreferrer">${esc(v.ch)}｜${esc(v.title)}</a>　<span class="lead">YouTube・${esc(v.date)}</span><span class="url">https://www.youtube.com/watch?v=${esc(id)}</span></li>`).join("") : ""}
     <li><a href="https://tactics.tools/tc/traits" target="_blank" rel="noopener noreferrer">tactics.tools 繁體中文版</a>　<span class="lead">羈絆、英雄、裝備的台服譯名</span><span class="url">https://tactics.tools/tc/traits</span><span class="url">${esc(G.source.url)}</span></li></ul>`);
 
   root.insertAdjacentHTML("beforeend", sections.map((s) => `<section id="${s.key}"><h2>${esc(s.title)}</h2>${s.html}</section>`).join(""));
